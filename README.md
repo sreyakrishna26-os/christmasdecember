@@ -46,13 +46,32 @@ Then open http://localhost:8000.
 4. Set the output directory to `.`.
 5. Deploy.
 
-## Event buttons (View uploads / Add uploads) — works in all environments
+## Shared live database (everyone sees everyone's uploads)
 
-The event buttons originally relied on the claude.ai-only `window.claude` API. `assets/js/storage-adapter.js` now provides a compatible API using standard browser features, so the buttons work on Netlify, Vercel, GitHub Pages, Live Server, a local file, or any other host.
+Uploads, captions, descriptions and quiz details are stored in one online **Supabase** project (free plan is enough), so a photo or video uploaded on any phone or laptop appears for every visitor within a few seconds. All buttons (View uploads, Add uploads, Edit, Delete, Save description, Save quiz) work for everyone.
 
-- On claude.ai the adapter does nothing and the original shared database is used.
-- Everywhere else, text, captions, quiz details and uploaded photos/videos are saved in the visitor's own browser (localStorage + IndexedDB). They persist on that browser, but are not shared between different visitors or devices.
-- To share uploads between everyone, a hosted backend (for example Firebase, Supabase or Cloudinary) would need to be connected in place of the adapter's local storage.
+### One-time setup (about 5 minutes)
+
+1. Create a free project at https://supabase.com (New project; keep the default region closest to your team).
+2. Open **SQL Editor > New query**, paste the whole of `supabase-setup.sql`, and press **Run**. This creates the data table and a public `ww-media` storage bucket.
+3. Open **Project Settings > API** and copy the **Project URL** and the **anon / publishable key**.
+4. Paste them into `assets/js/config.js`:
+   ```js
+   window.WW_CONFIG = {
+     SUPABASE_URL: 'https://xxxx.supabase.co',
+     SUPABASE_ANON_KEY: 'your-anon-or-publishable-key'
+   };
+   ```
+5. Deploy the folder as described above (Netlify / Vercel). Open the site on two different devices and upload from one: it appears on the other.
+
+While `config.js` is empty, the site falls back to device-only storage and shows a red warning bar at the bottom, so a missing connection is never silent.
+
+### Good to know
+
+- The anon key is designed to be public. The setup lets anyone who opens the site add, edit and delete uploads, which matches the "everyone can upload, view, edit and delete" requirement. Share the site link only with your team.
+- Maximum file size is 50 MB on the Supabase free plan (the page itself limits uploads to 32 MB). Free storage is 1 GB; for many videos, compress them first or upgrade the plan.
+- The quiz "correct answer" field is saved in the same open database; it is hidden on the page until "Publish the answer" is ticked, but it is not cryptographically secret.
+- Updates appear automatically about every 4 seconds while the page is open, and instantly when a tab is reopened.
 
 ## External resources
 
