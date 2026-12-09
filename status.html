@@ -32,7 +32,12 @@ async function run(){
  // 2 database write + delete
  try{var w=await fetch(T+'?on_conflict=collection,id',{method:'POST',headers:H({'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({collection:'_check',id:id,data:{t:1}})});
   if(!w.ok){row(false,'Database write',(await msg(w))+'. Fix: run supabase-setup.sql again (permissions).')}
-  else{var d=await fetch(T+'?collection=eq._check&id=eq.'+id,{method:'DELETE',headers:H({Prefer:'return=minimal'})});row(d.ok,'Database write and delete',d.ok?'':await msg(d))}}catch(e){row(false,'Database write',String(e))}
+  else{
+   var rb=await fetch(T+'?select=id,data&collection=eq._check&id=eq.'+id,{headers:H(),cache:'no-store'}),rj=rb.ok?await rb.json():[];
+   row(rj.length===1,'Saved data can be read back (this is what lets OTHER devices see uploads)',rj.length===1?'':'The write was accepted but cannot be read back. Fix: run supabase-setup.sql again (the read permission is missing).');
+   var d=await fetch(T+'?collection=eq._check&id=eq.'+id,{method:'DELETE',headers:H({Prefer:'return=minimal'})});row(d.ok,'Database delete',d.ok?'':await msg(d))}}catch(e){row(false,'Database write',String(e))}
+ try{var mm=await fetch(T+'?select=id,data&collection=eq.media',{headers:H(),cache:'no-store'}),ml=mm.ok?await mm.json():[];
+  row(mm.ok,'Shared uploads currently stored: '+ml.length,ml.length?ml.slice(-5).map(function(x){return 'event '+x.data.date+' / '+x.data.cat+' / '+(x.data.type||'')}).join('  |  '):'None yet. Upload one on a device, then press Run check again on another device: the number must match.')}catch(e){}
  // 3 storage upload + public read + delete
  var png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),function(c){return c.charCodeAt(0)});
  var name=id+'.png',U=BASE+'/storage/v1/object/ww-media/'+name;

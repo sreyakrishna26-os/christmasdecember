@@ -332,8 +332,20 @@
     (async function () {
       try {
         var h = { apikey: KEY }; if (KEY.indexOf('sb_') !== 0) h.Authorization = 'Bearer ' + KEY;
-        var r = await fetch(BASE + '/rest/v1/ww_docs?select=id&limit=1', { headers: h, cache: 'no-store' });
-        if (!r.ok) {
+        var r = await fetch(BASE + '/rest/v1/ww_docs?select=id&collection=eq.media', { headers: h, cache: 'no-store' });
+        if (r.ok) {
+          var host = BASE.replace(/^https?:\/\//, '').split('.')[0], count = 0;
+          try { count = (await r.json()).length; } catch (e) { /* ignore */ }
+          var show = function () {
+            var pill = document.createElement('div');
+            pill.setAttribute('role', 'status');
+            pill.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99999;padding:6px 12px;border-radius:99px;font:600 12px/1.3 system-ui,sans-serif;background:#14573d;color:#fff;opacity:.95;transition:opacity .8s';
+            pill.textContent = '\u25CF Shared database connected (' + host + ') \u00B7 ' + count + ' shared upload' + (count === 1 ? '' : 's');
+            document.body.appendChild(pill);
+            setTimeout(function () { pill.style.opacity = '0'; setTimeout(function () { pill.remove(); }, 900); }, 12000);
+          };
+          if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+        } else {
           var m = ''; try { var j = await r.json(); m = j.message || ''; } catch (e) { /* ignore */ }
           var mm = m || ('status ' + r.status);
           var hint = r.status === 401 ? 'wrong key in config.js' : (r.status === 404 || /ww_docs|PGRST205|does not exist/i.test(m)) ? 'run supabase-setup.sql' : mm;
