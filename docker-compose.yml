@@ -1,0 +1,16 @@
+services:
+  db:
+    image: mysql:8
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: winter
+      MYSQL_DATABASE: winter_whispers
+    volumes: [dbdata:/var/lib/mysql]
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on: [db]
+    environment: { DB_HOST: db, DB_USER: root, DB_PASS: winter, DB_NAME: winter_whispers }
+    ports: ["80:80"]
+    volumes: [uploads:/var/www/html/uploads]
+volumes: { dbdata: {}, uploads: {} }
