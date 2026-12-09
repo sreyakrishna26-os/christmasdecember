@@ -15,8 +15,9 @@
   if (window.claude) return;
 
   var CFG = window.WW_CONFIG || {};
-  var BASE = String(CFG.SUPABASE_URL || '').replace(/\/+$/, '');
-  var KEY = String(CFG.SUPABASE_ANON_KEY || '');
+  var BASE = String(CFG.SUPABASE_URL || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '').replace(/\/(rest|storage)\/v1.*$/, '');
+  if (BASE && !/^https?:\/\//i.test(BASE)) BASE = 'https://' + BASE;
+  var KEY = String(CFG.SUPABASE_ANON_KEY || '').trim().replace(/^["']|["']$/g, '');
   var REMOTE = !!(BASE && KEY);
   var BUCKET = 'ww-media';
   var POLL_MS = 4000;
@@ -40,14 +41,27 @@
       return h;
     }
 
+    function friendly(status, msg) {
+      var m = String(msg || '');
+      if (/row-level security|violates row/i.test(m) || status === 403) return 'Permission denied by the database. Run supabase-setup.sql again in the Supabase SQL Editor.';
+      if (/invalid api key|jwt|apikey/i.test(m) || status === 401) return 'The Supabase key in config.js is wrong. Copy the anon / publishable key again.';
+      if (/bucket not found/i.test(m)) return 'Storage bucket "ww-media" is missing. Run supabase-setup.sql again.';
+      if (/mime type/i.test(m)) return 'This file type is not allowed. Use JPG, PNG, WEBP, GIF, MP4, MOV or WEBM.';
+      if (/exceeded the maximum|too large|payload/i.test(m) || status === 413) return 'File is too large for the storage limit (50 MB).';
+      if (/relation .* does not exist|could not find the table|PGRST205/i.test(m) || (status === 404 && /ww_docs/.test(m))) return 'Database table is missing. Run supabase-setup.sql in the Supabase SQL Editor.';
+      return m || ('Server error ' + status);
+    }
+
     async function call(url, opts) {
+      opts = opts || {};
+      opts.cache = 'no-store';
       var res;
       try { res = await fetch(url, opts); }
-      catch (e) { throw new Error('No internet connection to the shared database'); }
+      catch (e) { throw new Error('Cannot reach the shared database. Check your internet connection and the SUPABASE_URL in config.js.'); }
       if (!res.ok) {
         var msg = '';
-        try { var j = await res.json(); msg = j.message || j.error || ''; } catch (e) { /* ignore */ }
-        throw new Error(msg || ('Server error ' + res.status));
+        try { var j = await res.json(); msg = j.message || j.error || j.msg || ''; } catch (e) { /* ignore */ }
+        throw new Error(friendly(res.status, msg));
       }
       return res;
     }
@@ -302,15 +316,38 @@
     }
   };
 
+  function showBar(text) {
+    function add() {
+      var old = document.getElementById('ww-status-bar'); if (old) old.remove();
+      var bar = document.createElement('div');
+      bar.id = 'ww-status-bar'; bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:8px 14px;font:600 13px/1.4 system-ui,sans-serif;text-align:center;background:#b3261e;color:#fff';
+      bar.textContent = text;
+      document.body.appendChild(bar);
+    }
+    if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+  }
+  if (REMOTE) {
+    // quick health check: shows a clear red bar only if the shared database is not reachable
+    (async function () {
+      try {
+        var h = { apikey: KEY }; if (KEY.indexOf('sb_') !== 0) h.Authorization = 'Bearer ' + KEY;
+        var r = await fetch(BASE + '/rest/v1/ww_docs?select=id&limit=1', { headers: h, cache: 'no-store' });
+        if (!r.ok) {
+          var m = ''; try { var j = await r.json(); m = j.message || ''; } catch (e) { /* ignore */ }
+          var mm = m || ('status ' + r.status);
+          var hint = r.status === 401 ? 'wrong key in config.js' : (r.status === 404 || /ww_docs|PGRST205|does not exist/i.test(m)) ? 'run supabase-setup.sql' : mm;
+          showBar('Shared database problem: ' + hint + '. Open status.html on this site for a full check.');
+        }
+      } catch (e) {
+        showBar('Cannot reach the shared database: check SUPABASE_URL in config.js. Open status.html for a full check.');
+      }
+    })();
+  }
+
   /* warning bar when the shared database has not been connected yet */
   if (!REMOTE) {
     try { console.warn('Winter Whispers: shared database not configured (assets/js/config.js). Uploads stay on this device only.'); } catch (e) { /* ignore */ }
-    document.addEventListener('DOMContentLoaded', function () {
-      var bar = document.createElement('div');
-      bar.setAttribute('role', 'status');
-      bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:8px 14px;font:600 13px/1.4 system-ui,sans-serif;text-align:center;background:#b3261e;color:#fff';
-      bar.textContent = 'Shared database not connected: uploads on this device are NOT visible to others. See README.md (Supabase setup).';
-      document.body.appendChild(bar);
-    });
+    showBar('Shared database not connected: uploads on this device are NOT visible to others. Fill in assets/js/config.js (see README.md) and open status.html.');
   }
 })();

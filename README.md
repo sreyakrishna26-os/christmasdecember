@@ -62,7 +62,8 @@ Uploads, captions, descriptions and quiz details are stored in one online **Supa
      SUPABASE_ANON_KEY: 'your-anon-or-publishable-key'
    };
    ```
-5. Deploy the folder as described above (Netlify / Vercel). Open the site on two different devices and upload from one: it appears on the other.
+5. Deploy the folder as described above (Netlify / Vercel). Then open `https://YOUR-SITE/status.html`: it tests the database, the file storage and the public links and shows PASS or FAIL with the exact fix.
+6. (Re-run `supabase-setup.sql` any time; it is safe to run again.)  Open the site on two different devices and upload from one: it appears on the other.
 
 While `config.js` is empty, the site falls back to device-only storage and shows a red warning bar at the bottom, so a missing connection is never silent.
 

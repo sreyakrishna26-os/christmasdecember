@@ -86,7 +86,7 @@ box.append(ed,del,msg)}return box}
 function paint(){document.querySelectorAll('[data-list]').forEach(g=>{const[d,c]=g.dataset.list.split('|'),list=media.filter(m=>m.date==d&&m.cat==c),sig=JSON.stringify(list)+ADMIN;if(g.dataset.sig==sig)return;g.dataset.sig=sig;g.replaceChildren(...list.map(item));if(!list.length)g.append(E('small',{textContent:'Nothing shared yet.'}))});
 document.querySelectorAll('[data-info]').forEach(p=>p.textContent=info['d'+p.dataset.info]?.text||'');
 document.querySelectorAll('[data-quiz]').forEach(b=>{const n=b.dataset.quiz,z=quiz['d'+n]||{};b.replaceChildren(E('h4',{textContent:'Quiz question'}),E('p',{textContent:z.q||DEFQ[n-11]}),z.answer?E('p',{textContent:'Correct answer: '+z.answer}):'',z.winner?E('p',{textContent:'Winner: '+z.winner}):'')})}
-function uploader(d,c){const f=E('input',{type:'file',multiple:true,accept:'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm'}),t=E('input',{placeholder:'Caption, name, wish or description'}),b=E('button',{textContent:'Add'}),msg=E('small');
+function uploader(d,c){const f=E('input',{type:'file',multiple:true,accept:'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime'}),t=E('input',{placeholder:'Caption, name, wish or description'}),b=E('button',{textContent:'Add'}),msg=E('small');
 b.onclick=async()=>{const files=[...f.files],caption=t.value.trim();if(!files.length&&!caption){msg.textContent='Choose a file or write some text.';return}
 if(files.length&&!AS){msg.textContent='File uploads are not available to your account.';return}
 b.disabled=true;await run(msg,async()=>{const base={date:d,cat:c,caption};if(!files.length)await DB.collection('media').add({...base,type:'text',ts:Date.now()});

@@ -24,10 +24,10 @@ create policy "ww delete" on public.ww_docs for delete to anon using (true);
 -- 2) Public storage bucket for photos and videos (50 MB per file)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('ww-media', 'ww-media', true, 52428800,
-        array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm'])
+        array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'])
 on conflict (id) do update
   set public = true, file_size_limit = 52428800,
-      allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm'];
+      allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
 
 drop policy if exists "ww media read"   on storage.objects;
 drop policy if exists "ww media upload" on storage.objects;

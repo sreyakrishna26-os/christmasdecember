@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winter Whispers - connection check</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:680px;margin:30px auto;padding:0 16px;color:#1b2a22;background:#f4f8f5}
+h1{font-size:22px}li{margin:8px 0;list-style:none;padding:10px 12px;border-radius:8px;background:#fff;border:1px solid #d5e3da}
+.ok{border-color:#2f9d6b}.bad{border-color:#b3261e;background:#fff3f2}b{display:inline-block;min-width:3.2em}
+button{font:inherit;padding:10px 18px;border-radius:8px;border:0;background:#14573d;color:#fff;cursor:pointer}
+code{background:#e8f0ea;padding:1px 5px;border-radius:4px;word-break:break-all}
+</style></head><body>
+<h1>Winter Whispers: shared database check</h1>
+<p>Open this page on the live site. All four checks must show PASS for uploads to be shared between devices.</p>
+<button id="go">Run check again</button><ul id="out" style="padding:0;margin-top:16px"></ul>
+<script src="assets/js/config.js"></script>
+<script>
+(function(){
+var C=window.WW_CONFIG||{},out=document.getElementById('out');
+var BASE=String(C.SUPABASE_URL||'').trim().replace(/^["']|["']$/g,'').replace(/\/+$/,'').replace(/\/(rest|storage)\/v1.*$/,'');
+if(BASE&&!/^https?:\/\//i.test(BASE))BASE='https://'+BASE;
+var KEY=String(C.SUPABASE_ANON_KEY||'').trim().replace(/^["']|["']$/g,'');
+function H(x){var h={apikey:KEY};if(KEY.indexOf('sb_')!==0)h.Authorization='Bearer '+KEY;for(var k in x)h[k]=x[k];return h}
+function row(ok,name,detail){var li=document.createElement('li');li.className=ok?'ok':'bad';var b=document.createElement('b');b.textContent=ok?'PASS':'FAIL';li.append(b,' '+name);if(detail){var d=document.createElement('div');d.textContent=detail;li.append(d)}out.append(li);return ok}
+async function msg(r){try{var j=await r.json();return (j.message||j.error||j.msg||'')+' (status '+r.status+')'}catch(e){return 'status '+r.status}}
+async function run(){
+ out.replaceChildren();
+ if(!BASE||!KEY){row(false,'Settings in assets/js/config.js','SUPABASE_URL and/or SUPABASE_ANON_KEY is empty. Paste both values, redeploy, and reload this page.');return}
+ row(true,'Settings found','Project URL: '+BASE);
+ var id='check-'+Date.now(),T=BASE+'/rest/v1/ww_docs';
+ // 1 database read
+ try{var r=await fetch(T+'?select=id&limit=1',{headers:H(),cache:'no-store'});
+  if(!r.ok){row(false,'Database table (read)',(await msg(r))+'. Fix: URL/key wrong, or run supabase-setup.sql in Supabase > SQL Editor.');return}
+  row(true,'Database table can be read')}catch(e){row(false,'Reach the project URL','Cannot connect. Check SUPABASE_URL is exactly your Project URL (https://xxxx.supabase.co).');return}
+ // 2 database write + delete
+ try{var w=await fetch(T+'?on_conflict=collection,id',{method:'POST',headers:H({'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({collection:'_check',id:id,data:{t:1}})});
+  if(!w.ok){row(false,'Database write',(await msg(w))+'. Fix: run supabase-setup.sql again (permissions).')}
+  else{var d=await fetch(T+'?collection=eq._check&id=eq.'+id,{method:'DELETE',headers:H({Prefer:'return=minimal'})});row(d.ok,'Database write and delete',d.ok?'':await msg(d))}}catch(e){row(false,'Database write',String(e))}
+ // 3 storage upload + public read + delete
+ var png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),function(c){return c.charCodeAt(0)});
+ var name=id+'.png',U=BASE+'/storage/v1/object/ww-media/'+name;
+ try{var u=await fetch(U,{method:'POST',headers:H({'Content-Type':'image/png','x-upsert':'false'}),body:new Blob([png],{type:'image/png'})});
+  if(!u.ok){row(false,'Photo/video storage upload',(await msg(u))+'. Fix: run supabase-setup.sql again (creates the ww-media bucket).');return}
+  row(true,'Storage upload');
+  var g=await fetch(BASE+'/storage/v1/object/public/ww-media/'+name,{cache:'no-store'});
+  row(g.ok,'Public link works (other devices can see files)',g.ok?'':'status '+g.status+'. The ww-media bucket must be Public: run supabase-setup.sql again.');
+  await fetch(U,{method:'DELETE',headers:H()});
+ }catch(e){row(false,'Storage',String(e))}
+ var bad=out.querySelectorAll('.bad').length;
+ var f=document.createElement('p');f.textContent=bad?'Some checks failed. Fix the FAIL items above, then press Run check again.':'All good: uploads from any device will be visible on every other device.';f.style.fontWeight='600';out.append(f);
+}
+document.getElementById('go').onclick=run;run();
+})();
+</script></body></html>
